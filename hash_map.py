@@ -47,7 +47,7 @@ class HashMap:
         bucket = self.buckets[index]
         node = self.find_node(bucket, key)
 
-        if node is None:
+        if node is not None:
             node.data.value = value
             return
 

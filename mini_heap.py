@@ -20,7 +20,10 @@ class MiniHeap:
         return min_item
 
     def peek(self):
-        return len(self.heap)
+        if not self.heap:
+            return None
+        
+        return self.heap[0]
 
     def size(self) -> int:
         return len(self.heap)
