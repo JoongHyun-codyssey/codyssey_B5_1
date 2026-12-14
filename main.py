@@ -5,6 +5,7 @@ def parse_command(line: str) -> list:
     tokens = []
     current = []
     in_quotes = False
+    # SET key ""처럼 값이 비어 있어도 인자 하나로 세야 한다.
     has_token = False
 
     for ch in line:

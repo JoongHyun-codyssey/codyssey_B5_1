@@ -12,6 +12,7 @@ class MiniRedis:
         self.data_map = HashMap()
 
         self.lru_list = DoubleLinkList()
+        # 조회한 키를 바로 맨 앞으로 옮길 수 있게 노드 위치를 따로 기억한다.
         self.lru_map = HashMap()
 
         self.ttl_map = HashMap()
@@ -55,6 +56,8 @@ class MiniRedis:
             self.ttl_heap.pop()
             current_expire_at = self.ttl_map.get(key)
 
+            # EXPIRE를 다시 호출하면 예전 만료 시각도 힙에 남는다.
+            # 지금 등록된 시각과 같을 때만 키를 지운다.
             if current_expire_at is not None and current_expire_at == expire_at:
                 self.delete_key(key)
 
@@ -75,6 +78,7 @@ class MiniRedis:
 
             self.lru_map.remove(oldest_key)
             self.ttl_map.remove(oldest_key)
+            # evicted_keys에는 메모리 한도 때문에 지운 키만 센다.
             self.evicted_keys += 1
 
     def set(self, key: str, value: str) -> str:
@@ -82,6 +86,7 @@ class MiniRedis:
 
         new_size = self.entry_size(key, value)
 
+        # 새 값이 안 들어가더라도 기존 값은 남아 있어야 해서 덮어쓰기 전에 검사한다.
         if self.max_memory > 0 and new_size > self.max_memory:
             return self.OOM_ERROR
 
@@ -160,6 +165,7 @@ class MiniRedis:
 
         self.purge_expired()
         self.max_memory = limit
+        self.evict_if_need()
 
         return 'OK'
 

@@ -55,11 +55,11 @@ python3 -m unittest test_mini_redis.py -v
 - 이를 해결하기 위해 두 구조를 조합했습니다.
     - `lru_list` (`DoubleLinkList`): `head` 쪽에 가장 최근 사용한 키, `tail` 쪽에 가장 오래된 키를 유지합니다. 더미 `head`/`tail` 노드를 두어 경계 분기 없이 `insert_front`, `move_to_front`, `remove_back`, `remove_node`를 모두 $O(1)$로 처리합니다.
     - `lru_map` (`HashMap`): `key -> Node` 참조를 저장합니다.
-- `GET`/`SET` 시 `lru_map`에서 노드를 $O(1)$에 꺼낸 뒤 `lru_list.move_to_front(node)`로 포인터만 재배치하므로, 조회·갱신·오래된 키 제거가 모두 $O(1)$에 끝납니다.
+- 기존 키를 조회하거나 덮어쓸 때, 키 길이가 일정하다면 `lru_map`에서 노드를 찾는 데 평균 $O(1)$이 걸립니다. 찾은 노드를 리스트 맨 앞으로 옮기거나 맨 뒤의 노드 하나를 꺼내는 데에는 각각 $O(1)$이 걸립니다. `GET`과 `SET`의 전체 실행 시간에는 만료 기록을 정리하는 비용도 포함되며, `SET`은 메모리 제한에 따라 여러 키를 제거할 수 있습니다.
 
 ### 3. 최소 힙 기반 TTL 만료 관리 (`mini_heap.py` + `mini_redis.py`)
 
-- **최소 힙 적합성**: `ttl_heap`에 `(expire_at, key)` 튜플을 저장하면 루트(`peek()`)에 항상 **가장 빨리 만료되는 키**가 유지됩니다. 덕분에 모든 키를 순회($O(N)$)하지 않고도 `peek()` 한 번($O(1)$)으로 만료 여부를 판별하고, 만료된 항목만 `pop()`($O(\log N)$)할 수 있습니다.
+- `ttl_heap`은 `(expire_at, key)`를 저장합니다. `peek()`으로 가장 이른 만료 시각을 $O(1)$에 확인하고, 그 시각이 아직 오지 않았다면 검사를 끝냅니다. 시각이 지난 기록은 하나씩 꺼냅니다. 힙에 기록이 $N$개일 때 `pop()` 한 번의 비용은 $O(\log N)$입니다.
 - **지연 삭제 (Lazy Deletion)**: `DEL`, `SET` 덮어쓰기, `EXPIRE` 재설정으로 기존 만료 시각이 무효화될 때마다 힙 중간을 $O(N)$으로 찾아 지우지 않습니다. 대신 최신 만료 시각 원본인 `ttl_map`만 갱신/삭제하고, `purge_expired()`에서 힙에서 꺼낸 `expire_at`이 `ttl_map.get(key)`와 정확히 일치할 때만 실제 키를 삭제합니다.
 
 ### 4. 메모리 제한 환경에서의 LRU 제거 흐름 (`mini_redis.py`)
@@ -67,7 +67,7 @@ python3 -m unittest test_mini_redis.py -v
 - **메모리 산정 공식**: `entry_size(key, value) = len(key.encode("utf-8")) + len(value.encode("utf-8"))` (자료구조 오버헤드 제외).
 - **전체 흐름 (`set` → `evict_if_need`)**:
     1. `purge_expired()`로 이미 만료된 키를 먼저 정리해 불필요한 메모리 점유를 해제합니다.
-    2. 단일 엔트리 크기(`new_size`) 자체가 `max_memory`보다 크면 데이터를 저장하지 않고 `OOM` 에러를 반환합니다.
+    2. `max_memory > 0`이고 단일 엔트리 크기(`new_size`)가 `max_memory`를 초과하면 `OOM` 에러를 반환합니다. `max_memory = 0`이면 제한 없이 저장합니다.
     3. 기존 키 덮어쓰기라면 이전 값 크기를 `used_memory`에서 빼고 새 크기를 더하며, 기존 TTL을 삭제하고 노드를 `move_to_front`로 옮깁니다. 새 키라면 `used_memory`에 크기를 더하고 `insert_front`로 등록합니다.
     4. `max_memory > 0`이고 `used_memory > max_memory`인 동안 `lru_list.remove_back()`으로 가장 오래된 키부터 꺼내 `data_map`, `lru_map`, `ttl_map`에서 제거하고, 해당 엔트리 크기만큼 `used_memory`를 차감하며 `evicted_keys`를 1씩 증가시킵니다.
 
@@ -95,4 +95,24 @@ mini-redis> EXPIRE user:2 3
 (integer) 1
 mini-redis> TTL user:2
 (integer) 2
+```
+
+`EXPIRE` 실행 후 3초가 지나면 같은 키를 조회해 만료 결과를 확인할 수 있습니다.
+
+```text
+mini-redis> GET user:2
+(nil)
+mini-redis> TTL user:2
+(integer) -2
+```
+
+## 에러 출력 예시
+
+```text
+mini-redis> CONFIG SET maxmemory abc
+(error) ERR value is not an integer or out of range
+mini-redis> GET
+(error) ERR wrong number of arguments for 'GET' command
+mini-redis> HELLO
+(error) ERR unknown command 'HELLO'
 ```

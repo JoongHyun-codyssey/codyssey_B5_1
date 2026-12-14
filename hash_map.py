@@ -6,15 +6,16 @@ class Entry:
         self.value = value
 
 class HashMap:
-
     LOAD_FACTOR_THRESHOLD = 0.75
 
     def __init__(self, initial_capacity: int = 16):
         self.capacity = max(4, initial_capacity)
+        # 서로 다른 키가 같은 버킷에 들어오면 리스트에 이어 붙인다.
         self.buckets = [DoubleLinkList() for _ in range(self.capacity)]
         self.count = 0
 
     def hash(self, key) -> int:
+        # DJB2 계산을 반복할 때 해시값이 계속 커지지 않도록 하위 64비트만 남긴다.
         h = 5381
         for byte in str(key).encode('UTF-8'):
             h = (((h << 5) + h) + byte) & 0xFFFFFFFFFFFFFFFF
@@ -39,6 +40,7 @@ class HashMap:
         for bucket in old_buckets:
             for node in bucket.iter_nodes():
                 entry = node.data
+                # 버킷 수가 바뀌면 같은 키도 다른 버킷에 들어갈 수 있다.
                 new_index = self.get_bucket_index(entry.key)
                 self.buckets[new_index].insert_back(entry)
 

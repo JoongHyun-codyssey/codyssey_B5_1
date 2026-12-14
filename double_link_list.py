@@ -6,6 +6,7 @@ class Node:
 
 class DoubleLinkList:
     def __init__(self):
+        # 양 끝에 빈 노드를 두면 첫 항목이나 마지막 항목도 같은 방식으로 뺄 수 있다.
         self.head = Node()
         self.tail = Node()
         self.head.next = self.tail
@@ -69,6 +70,7 @@ class DoubleLinkList:
         if node is self.head.next:
             return
 
+        # LRU 해시맵이 이 노드를 가리키고 있어서 같은 노드를 그대로 옮긴다.
         node.prev.next = node.next
         node.next.prev = node.prev
 

@@ -14,6 +14,7 @@ class MiniHeap:
             return self.heap.pop()
 
         min_item = self.heap[0]
+        # 마지막 항목으로 빈자리를 채우면 배열 전체를 한 칸씩 당길 필요가 없다.
         self.heap[0] = self.heap.pop()
         self._heapify_down(0)
 
@@ -54,6 +55,7 @@ class MiniHeap:
             left = 2 * index + 1
             right = 2 * index + 2
 
+            # 두 자식 중 더 작은 쪽을 올려야 부모가 양쪽 자식보다 커지지 않는다.
             if left < n and self.heap[left] < self.heap[smallest]:
                 smallest = left
 
