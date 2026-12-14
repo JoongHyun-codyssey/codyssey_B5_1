@@ -1,5 +1,6 @@
 class Node:
     def __init__(self, data=None):
+        # 버킷 노드는 data에 Entry를, LRU 노드는 키를 담는다.
         self.data = data
         self.prev = None
         self.next = None
@@ -20,13 +21,21 @@ class DoubleLinkList:
         return self._size == 0
 
     def insert_between(self, data, prev_node: Node, next_node: Node) -> Node:
-        new_node = Node(data)
-        new_node.prev = prev_node
-        new_node.next = next_node
-        prev_node.next = new_node
-        next_node.prev = new_node
+        return self._link_between(Node(data), prev_node, next_node)
+
+    def _link_between(self, node: Node, prev_node: Node, next_node: Node) -> Node:
+        node.prev = prev_node
+        node.next = next_node
+        prev_node.next = node
+        next_node.prev = node
         self._size += 1
-        return new_node
+        return node
+
+    def append_node(self, node: Node) -> None:
+        # 분리한 노드를 버킷이나 재사용 목록의 맨 뒤에 붙인다.
+        if node.prev is not None or node.next is not None:
+            raise ValueError("node is already linked")
+        self._link_between(node, self.tail.prev, self.tail)
 
     def insert_front(self, data) -> Node:
         return self.insert_between(data, self.head, self.head.next)
@@ -40,6 +49,7 @@ class DoubleLinkList:
         if node.prev is None or node.next is None:
             return None
 
+        # prev와 next로 양옆을 바로 찾으므로 노드를 떼는 데 O(1)이 걸린다.
         node.prev.next = node.next
         node.next.prev = node.prev
         node.prev = None
@@ -48,11 +58,16 @@ class DoubleLinkList:
 
         return node.data
 
-    def remove_front(self):
+    def pop_front_node(self):
         if self.is_empty():
             return None
+        node = self.head.next
+        self.remove_node(node)
+        return node
 
-        return self.remove_node(self.head.next)
+    def remove_front(self):
+        node = self.pop_front_node()
+        return node.data if node is not None else None
 
     def remove_back(self):
         if self.is_empty():

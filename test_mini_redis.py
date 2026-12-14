@@ -59,6 +59,40 @@ class TestHashMap(unittest.TestCase):
         self.assertFalse(hm.contains("key:0"))
         self.assertEqual(hm.size(), 12)
 
+    def test_collision_nodes_move_to_new_buckets_on_resize(self):
+        hm = HashMap(initial_capacity=4)
+        for key in ("a", "e", "i"):
+            hm.put(key, key.upper())
+        old_bucket = hm.buckets[hm.get_bucket_index("a")]
+        nodes = list(old_bucket.iter_nodes())
+        self.assertEqual([node.data.key for node in nodes], ["a", "e", "i"])
+
+        hm.put("m", "M")
+        self.assertEqual(hm.capacity, 8)
+        self.assertTrue(old_bucket.is_empty())
+        for key, node in zip(("a", "e", "i"), nodes):
+            bucket = hm.buckets[hm.get_bucket_index(key)]
+            self.assertIs(hm.find_node(bucket, key), node)
+            self.assertEqual(hm.get(key), key.upper())
+
+    def test_deleted_nodes_are_cleared_and_reused_within_limit(self):
+        hm = HashMap()
+        keys = [str(i) for i in range(hm.NODE_POOL_LIMIT + 1)]
+        for key in keys:
+            hm.put(key, key)
+        for key in keys:
+            self.assertTrue(hm.remove(key))
+        self.assertEqual(hm.size(), 0)
+        pooled = list(hm._free_nodes.iter_nodes())
+        self.assertEqual(len(pooled), hm.NODE_POOL_LIMIT)
+        self.assertTrue(all(node.data is None for node in pooled))
+
+        hm.put("new", "value")
+        bucket = hm.buckets[hm.get_bucket_index("new")]
+        self.assertIn(hm.find_node(bucket, "new"), pooled)
+        self.assertEqual(hm.get("new"), "value")
+        self.assertEqual(hm.keys(), ["new"])
+
 
 class TestMiniHeap(unittest.TestCase):
     """최소 힙의 (expire_at, key) 정렬 순서를 검증한다."""

@@ -66,6 +66,7 @@ class MiniRedis:
             return
 
         while self.used_memory > self.max_memory:
+            # 맨 뒤 키를 꺼낸 뒤 그 키의 바이트를 빼고 데이터와 LRU·TTL 참조를 지운다.
             oldest_key = self.lru_list.remove_back()
             if oldest_key is None:
                 break
@@ -78,7 +79,7 @@ class MiniRedis:
 
             self.lru_map.remove(oldest_key)
             self.ttl_map.remove(oldest_key)
-            # evicted_keys에는 메모리 한도 때문에 지운 키만 센다.
+            # 한 키의 정리가 끝나면 퇴출 1회를 센다. TTL 만료는 이 카운터에 들어가지 않는다.
             self.evicted_keys += 1
 
     def set(self, key: str, value: str) -> str:
